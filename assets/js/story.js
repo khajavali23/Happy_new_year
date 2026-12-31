@@ -121,9 +121,16 @@
     S.hide = 0; after(3.6, () => { hush(); to({ spell: 0 }, 3.4, 'power1.inOut'); }); after(6, days);
   }
   function ripple(x, z, s) { S.rip.set([x, z, S.t, s], ripN * 4); ripN = (ripN + 1) % 10; }
+  /* Fireworks: a short show when the year is complete, then one wherever the visitor touches the sky. */
+  function show(n) {
+    if (S.calm) return;
+    for (let i = 0; i < n; i++) after(.5 + i * .42, () => { const last = i === n - 1; W.fire.launch(window.innerWidth * (last ? .5 : .14 + ((i * .37) % .72)), window.innerHeight * (last ? .24 : .1 + ((i * .29) % .24)), { big: last, kind: last ? 2 : i % 2 }); });
+  }
   function days() {
     if (act === 'days') return; enter('days'); later.forEach((c) => c.kill()); later = []; S.six = false; seen = true; S.rel.fill(0); if (S.spell) to({ spell: 0 }, 2.4); if (S.flock) W.flock.land(rest, .8); if (S.hide) to({ hide: 0 }, 1.6);
-    say(W.names.to ? 'Happy New Year,' : 'Happy New Year', W.names.from ? `${W.names.from} sent you 365 new days, none of them used. Touch one to light it.` : '365 new days, none of them used. Touch one to light it.', { big: true, name: W.names.to, gift: W.names.from });
+    const touchOne = S.calm ? 'Touch a day to light it, or the water to call the fish.' : 'Touch a day to light it, the sky for fireworks, or the water to call the fish.';
+    say(W.names.to ? 'Happy New Year,' : 'Happy New Year', W.names.from ? `${W.names.from} sent you 365 new days, none of them used. ${touchOne}` : `365 new days, none of them used. ${touchOne}`, { big: true, name: W.names.to, gift: W.names.from });
+    show(9);
     if (S.mine >= 0) after(2, () => lightDay(S.mine));
     after(3.6, () => { end.hidden = false; gsap.fromTo(end, { opacity: 0 }, { opacity: 1, duration: 2 }); });
   }
@@ -132,7 +139,7 @@
   let whole = null;
   function wholeYear() {
     if (whole && whole.isActive()) return; if (whole) { gsap.killTweensOf(S.lit); S.lit.fill(0); litCount = 0; } hint.textContent = ''; const o = { i: -1 };
-    whole = gsap.to(o, { i: 364, duration: S.calm ? .6 : 6.5, ease: 'power1.inOut', onUpdate() { for (let k = 0; k <= Math.floor(o.i); k++) lightDay(k, true); if (o.i < 364) label(Math.max(0, Math.floor(o.i))); }, onComplete() { label(-1); if (!S.calm) gsap.fromTo(S, { flash: .1, rays: 1.9 }, { flash: 0, rays: 1.15, duration: 4 }); hint.textContent = 'Every day of it is yours.'; gsap.fromTo(hint, { opacity: 0 }, { opacity: 1, duration: 1.4 }); } });
+    whole = gsap.to(o, { i: 364, duration: S.calm ? .6 : 6.5, ease: 'power1.inOut', onUpdate() { for (let k = 0; k <= Math.floor(o.i); k++) lightDay(k, true); if (o.i < 364) label(Math.max(0, Math.floor(o.i))); }, onComplete() { label(-1); if (!S.calm) gsap.fromTo(S, { flash: .1, rays: 1.9 }, { flash: 0, rays: 1.15, duration: 4 }); show(6); hint.textContent = 'Every day of it is yours.'; gsap.fromTo(hint, { opacity: 0 }, { opacity: 1, duration: 1.4 }); } });
   }
   function label(i) { // names the day under the pointer
     if (i === dayAt && i !== S.mine && !tag.hidden) return; dayAt = i; tag.hidden = i < 0; if (i < 0) return;
@@ -157,7 +164,7 @@
   function again() {
     later.forEach((c) => c.kill()); later = []; gsap.killTweensOf(S); gsap.killTweensOf(S.cam); gsap.killTweensOf(S.lit); if (whole) whole.kill(); whole = null; $('#veil').classList.add('on');
     setTimeout(() => {
-      Object.assign(S, { light: 0, hold: 0, clock: 0, clockFade: 1, hand: 0, crack: 0, crackGlow: 0, tau: 0, sec: 45, year: 0, six: true, seven: 0, water: 0, dawn: 0, rays: 0, flash: 0, pAlpha: 1, spell: 0, hide: 0, tremor: 0 }); W.flock.stop(); S.rip.fill(0); told = flown = false; ask(null); S.rel.fill(-1); S.lit.fill(0); S.hot.fill(0);
+      Object.assign(S, { light: 0, hold: 0, clock: 0, clockFade: 1, hand: 0, crack: 0, crackGlow: 0, tau: 0, sec: 45, year: 0, six: true, seven: 0, water: 0, dawn: 0, rays: 0, flash: 0, pAlpha: 1, spell: 0, hide: 0, tremor: 0 }); W.flock.stop(); W.fire.stop(); S.rip.fill(0); told = flown = false; ask(null); S.rel.fill(-1); S.lit.fill(0); S.hot.fill(0);
       Object.assign(S.cam, L.open, { roll: 0 }); litCount = 0; tauTo = 0; end.hidden = true; count.textContent = ''; label(-1); line.textContent = hint.textContent = ''; line.className = ''; $('#veil').classList.remove('on'); W.sound.mood(180); light(); focusLine();
     }, 480);
   }
@@ -241,9 +248,11 @@
       const done = W.flock.step(dt, { tall: L.tall, hand: near ? [S.wx, S.wy] : null, fast: Math.hypot(S.vx, S.vy), splash(x, z, s) { const q = stage.under(x, z); ripple(q[0], q[1], s); } });
       if (act === 'dawn' && !W.flock.landing && (W.flock.time > 14 || W.flock.time > 9 && !near)) comeDown(); if (done) landed();
     }
+    if (S.water > .5) W.fish.step(dt, L.dawn, window.innerWidth / window.innerHeight, (x, z, back) => { const q = stage.rings(x, z); ripple(q[0], q[1], back ? 1.3 : .8); W.sound.drop(back ? .09 : .05); });
     if (S.water > .6 && has) { // the water answers a touch
       const q = stage.toWater(S.px, S.py), v = Math.hypot(dxs, dys) / Math.max(dt, .004); if (q && lastRip && v > .12 && (!touch || down) && Math.hypot(q[0] - lastRip[0], q[1] - lastRip[1]) > .55) { ripple(q[0], q[1], clamp(v * .5, .2, .8)); lastRip = q; } if (!q || !lastRip) lastRip = q;
     }
+    W.fire.step(dt);
     if (idle > 9 && !go.hidden && (seen || act === 'light' || act === 'universe')) go.classList.add('show');
   }
   const clockY = () => 1 - stage.toScreen(0, 0, .3)[1] / window.innerHeight * 2;
@@ -254,7 +263,7 @@
   function bind(canvas) {
     const at = (e) => { S.tx = e.clientX / window.innerWidth * 2 - 1; S.ty = 1 - e.clientY / window.innerHeight * 2; S.lastMove = 1; S.moved = S.t; key7 = -1; };
     const jump = () => { S.px = S.tx; S.py = S.ty; };
-    canvas.addEventListener('pointerdown', (e) => { if (e.button) return; touch = e.pointerType === 'touch'; down = true; at(e); if (touch) jump(); prev = null; const hit = act === 'days' && S.spell < .02 && !S.flock ? pick() : -1; lightDay(hit); if (hit < 0 && S.water > .6) { const q = stage.toWater(S.tx, S.ty); if (q) { ripple(q[0], q[1], 1.5); lastRip = q; W.sound.drop(); } } try { canvas.setPointerCapture(e.pointerId); } catch (_) { /* synthetic */ } });
+    canvas.addEventListener('pointerdown', (e) => { if (e.button) return; touch = e.pointerType === 'touch'; down = true; at(e); if (touch) jump(); prev = null; const hit = act === 'days' && S.spell < .02 && !S.flock ? pick() : -1; lightDay(hit); if (hit < 0 && S.water > .6) { const q = stage.toWater(S.tx, S.ty); if (q) { ripple(q[0], q[1], 1.5); lastRip = q; W.sound.drop(); const p = stage.pond(S.tx, S.ty); if (p) W.fish.call(p[0], p[1]); } else if (act === 'days' && !S.calm) W.fire.launch(e.clientX, e.clientY); } try { canvas.setPointerCapture(e.pointerId); } catch (_) { /* synthetic */ } });
     window.addEventListener('pointermove', (e) => { if (e.pointerType === 'touch' && !down) return; at(e); });
     ['pointerup', 'pointercancel', 'blur'].forEach((n) => window.addEventListener(n, () => { down = false; prev = null; }));
     canvas.addEventListener('wheel', (e) => { const d = clamp((e.deltaY + e.deltaX) / 400, -.5, .5); if (act === 'clock' && seen) turn(d * 5); else if (act === 'shatter' && seen) tauTo = clamp(tauTo + d * .4, .03, 1); }, { passive: true });

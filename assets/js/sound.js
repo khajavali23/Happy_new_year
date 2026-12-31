@@ -32,6 +32,8 @@
     shatter() { if (W.sound.live) { hiss(5200, .5, .9, .9, 1500); for (let i = 0; i < 16; i++) tone(1800 + Math.random() * 4200, .035, .35 + Math.random() * .5, 'triangle', Math.random() * .5); } },
     chime(i, v = .07) { if (!W.sound.live || ctx.currentTime - lastChime < .035) return; lastChime = ctx.currentTime; const f = 293.66 * Math.pow(2, SCALE[((i % 11) + 11) % 11] / 12); tone(f, v, 2.2); tone(f * 2.004, v * .4, 1.3); tone(f * 3.01, v * .15, .7); },
     flutter() { if (W.sound.live) for (let i = 0; i < 4; i++) { const v = .1 * (1 - i * .2); setTimeout(() => { if (W.sound.live) hiss(700 + Math.random() * 500, .8, v, .11, 300); }, i * 75 + Math.random() * 25); } },
+    whistle() { if (W.sound.live) hiss(700, 14, .16, .6, 2600); },
+    pop(big) { if (!W.sound.live) return; const t = ctx.currentTime, o = ctx.createOscillator(), a = ctx.createGain(); o.frequency.setValueAtTime(big ? 120 : 150, t); o.frequency.exponentialRampToValueAtTime(42, t + .3); a.gain.setValueAtTime(big ? .4 : .26, t); a.gain.exponentialRampToValueAtTime(.0001, t + .5); o.connect(a).connect(out); o.start(t); o.stop(t + .55); hiss(1500, .6, big ? .3 : .2, .9, 5200); },
     drop(v = .1) { if (!W.sound.live) return; const t = ctx.currentTime, o = ctx.createOscillator(), a = ctx.createGain(), f = 520 + Math.random() * 260; o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(f * 2.1, t + .09); a.gain.setValueAtTime(0, t); a.gain.linearRampToValueAtTime(v, t + .01); a.gain.exponentialRampToValueAtTime(.0001, t + .35); o.connect(a).connect(out); o.start(t); o.stop(t + .4); },
     dawn() { if (W.sound.live) [146.8, 220, 293.7, 370, 440, 587.3, 740].forEach((f, i) => tone(f, .085, 9, 'sine', i * .42)); }
   };

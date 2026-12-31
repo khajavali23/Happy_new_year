@@ -11,15 +11,48 @@
   vec3 sky(vec3 d, float dawn, vec3 sun, float disc){
     float h=abs(d.y);
     vec3 n=mix(vec3(.0011,.0022,.0060), vec3(.0050,.0105,.0235), exp(-h*4.));
-    vec3 c=mix(vec3(.62,.185,.035), vec3(.17,.095,.10), smoothstep(0.,.13,h));
-    c=mix(c, vec3(.026,.052,.098), smoothstep(.08,.27,h)); c=mix(c, vec3(.0035,.010,.030), smoothstep(.22,.6,h));
+    vec3 c=mix(vec3(.62,.125,.15), vec3(.27,.040,.19), smoothstep(0.,.13,h));
+    c=mix(c, vec3(.085,.024,.165), smoothstep(.08,.27,h)); c=mix(c, vec3(.014,.007,.055), smoothstep(.22,.6,h));
     float s=max(dot(d,sun),0.);
     float cl=vn(vec2(d.x*3.,h*26.))*.6+vn(vec2(d.x*7.+3.,h*60.))*.4; cl=smoothstep(.5,.85,cl)*smoothstep(.02,.1,h)*smoothstep(.5,.16,h);
-    c+=cl*mix(vec3(.05,.03,.035), vec3(.75,.25,.07), pow(s,9.))*.6;
+    c+=cl*mix(vec3(.09,.028,.08), vec3(.80,.22,.20), pow(s,9.))*.6;
     c+=vec3(1.,.34,.07)*pow(s,26.)*.34+vec3(1.,.56,.2)*pow(s,420.)*.5;
     c+=vec3(1.,.86,.62)*smoothstep(.99962,.99978,s)*disc*3.6;
     return mix(n,c,dawn);
   }`;
+  const CAUSTIC = `
+  float caus(vec2 p, float t){ p=mod(p,6.28318)-250.; vec2 i=p; float c=1.; for(int n=0;n<4;n++){ float k=t*(1.-3.5/float(n+1)); i=p+vec2(cos(k-i.x)+sin(k+i.y),sin(k-i.y)+cos(k+i.x)); c+=1./length(vec2(p.x/(sin(i.x+k)/.005),p.y/(cos(i.y+k)/.005))); } c=1.17-pow(c/4.,1.4); return min(pow(abs(c),8.),1.5); }`;
+  // koi: a body that bends as it swims, fins, and a pattern of its own
+  const FISH_VS = `
+  attribute float aId,aFin; uniform vec4 uPos[KOI],uDir[KOI]; uniform float uFlip,uGround; varying vec3 vP,vN,vL; varying float vF,vI;
+  void main(){ int id=int(aId+.5); vec4 b=uPos[id], v=uDir[id]; vec3 f=normalize(v.xyz), r=normalize(cross(f,vec3(0.,1.,.001))), up=cross(r,f);
+    float k=.5-position.z, w=b.w-k*4.2, m=.13*(.12+k*k), bend=sin(w)*m, sl=cos(w)*m*4.2; vec3 p=position; p.x+=bend; p.y+=aFin*abs(position.x)*sin(b.w*.6)*.25;
+    vec3 n=normalize(vec3(normal.x,normal.y,normal.z-normal.x*sl)); vec4 q=modelMatrix*vec4(b.xyz+(r*p.x+up*p.y+f*p.z)*v.w,1.); vN=r*n.x+up*n.y+f*n.z; if(uFlip>.5){ q.y=2.*uGround-q.y; }
+    vP=q.xyz; vL=position; vF=aFin; vI=aId; gl_Position=projectionMatrix*viewMatrix*q; }`;
+  const FISH_FS = SKY + CAUSTIC + `
+  uniform float uUnder,uFlip,uGround,uDawn,uTime; uniform vec3 uCam,uSunDir; varying vec3 vP,vN,vL; varying float vF,vI;
+  void main(){ float dep=uGround-vP.y; if(uUnder>.5?dep<0.:(uFlip>.5?dep<0.:dep>0.)) discard;
+    float n=vn(vec2(vL.z*7.+vI*7.3,(vL.y+abs(vL.x))*8.+vI*3.1))*.7+vn(vec2(vL.z*17.+vI,vL.y*20.))*.3, m=smoothstep(.46,.54,n), kind=mod(vI,4.);
+    vec3 white=vec3(.95,.86,.78), c=kind<.5?mix(white,vec3(1.,.24,.02),m):kind<1.5?mix(vec3(1.,.42,.04),vec3(1.,.26,.02),m):kind<2.5?mix(white,vec3(.85,.05,.02),m):mix(vec3(.05,.05,.09),vec3(1.,.30,.03),m);
+    vec2 sc=vec2(vL.z*42.,vL.y*42.); sc.x+=.5*mod(floor(sc.y),2.); c*=.86+.14*smoothstep(.55,.2,length(fract(sc)-.5)); c=mix(c,white,smoothstep(-.02,-.1,vL.y)*.6*(1.-vF));
+    c=mix(c,mix(c,vec3(1.,.72,.55),.45),vF); if(vF<.5) c*=1.-.97*smoothstep(.017,.012,length(vL.yz-vec2(.022,.40)));
+    vec3 N=normalize(vN), V=normalize(uCam-vP); if(vF>.5&&dot(N,V)<0.) N=-N; float up=.5+.5*N.y;
+    vec3 l=mix(vec3(.05,.08,.14),vec3(.62,.50,.54),uDawn)*(.35+.9*up)+vec3(1.,.55,.28)*uDawn*(.6*max(dot(N,uSunDir),0.)+vF*.25);
+    c*=l; c+=vec3(1.,.8,.65)*uDawn*pow(max(dot(N,normalize(V+vec3(uSunDir.x,.7,uSunDir.z))),0.),60.)*.5;
+    if(uUnder>.5){ c*=vec3(.74,.95,1.)*(.8+1.1*caus(vP.xz*2.2,uTime*.8)*up); c=mix(c,mix(vec3(.002,.005,.010),vec3(.014,.060,.085),uDawn),1.-exp(-dep*.7)); c*=1.35; }
+    gl_FragColor=vec4(c,1.); }`;
+  function koiGeometry(n) {
+    const P = [], M = [], F = [], I = [], X = [], RI = 15, SG = 12;
+    for (let id = 0; id < n; id++) {
+      const o = P.length / 3, put = (p, m, f) => { P.push(...p); M.push(...m); F.push(f); I.push(id); return P.length / 3 - 1; };
+      for (let j = 0; j <= RI; j++) { const k = j / RI, r = Math.pow(Math.sin(Math.PI * Math.pow(k, .6)), .75) * (1 - k * .12) + .2 * k, z = .5 - k * .8; for (let i = 0; i < SG; i++) { const a = i / SG * Math.PI * 2, c = Math.cos(a), s = Math.sin(a), l = Math.hypot(c / .082, s / .115); put([c * .082 * r, s * .115 * r, z], [c / .082 / l, s / .115 / l, k < .15 ? .6 : 0], 0); } }
+      for (let j = 0; j < RI; j++) for (let i = 0; i < SG; i++) { const a = o + j * SG + i, b = o + j * SG + (i + 1) % SG; X.push(a, b, a + SG, b, b + SG, a + SG); }
+      const fin = (pts, m) => { const k = pts.map((p) => put(p, m, 1)); for (let i = 1; i < k.length - 1; i++) X.push(k[0], k[i], k[i + 1]); };
+      fin([[0, 0, -.26], [0, .09, -.36], [0, .17, -.55], [0, .08, -.49], [0, 0, -.42]], [1, 0, 0]); fin([[0, 0, -.26], [0, 0, -.42], [0, -.07, -.49], [0, -.15, -.54], [0, -.08, -.36]], [1, 0, 0]);
+      fin([[0, .08, .16], [0, .19, .06], [0, .155, -.08], [0, .12, -.18], [0, .05, -.18]], [1, 0, 0]); [1, -1].forEach((s) => { fin([[s * .06, -.04, .24], [s * .2, -.07, .15], [s * .22, -.08, .06], [s * .07, -.05, .13]], [0, 1, 0]); fin([[s * .04, -.08, -.02], [s * .11, -.13, -.09], [s * .03, -.07, -.1]], [0, 1, 0]); });
+    }
+    const g = new T.BufferGeometry(), at = (k, a, s) => g.setAttribute(k, new T.Float32BufferAttribute(a, s)); at('position', P, 3); at('normal', M, 3); at('aFin', F, 1); at('aId', I, 1); g.setIndex(X); return g;
+  }
   const SHARD_VS = `
   attribute vec3 aC; attribute vec4 aR; attribute vec2 aI;
   uniform sampler2D uData,uName,uBird; uniform float uFly,uSpell,uWhole,uN,uArrive,uStag,uSun,uTau,uCrack,uTime,uFlip,uGround,uCalm; uniform vec3 uFrom; uniform vec2 uImpact;
@@ -234,20 +267,29 @@
     const handMat = new T.ShaderMaterial({ transparent: true, blending: T.AdditiveBlending, depthWrite: false, uniforms: { uI: u(1) }, vertexShader: 'varying vec2 q; void main(){ q=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }', fragmentShader: 'uniform float uI; varying vec2 q; void main(){ float x=abs(q.x-.5)*2.; gl_FragColor=vec4(vec3(.55,.78,1.)*(exp(-x*x*90.)*7.+exp(-x*5.)*.35*(1.-x))*smoothstep(0.,.03,q.y)*smoothstep(1.,.985,q.y)*uI,1.); }' });
     const hand = new T.Group(), hm = new T.Mesh(new T.PlaneGeometry(.55, 3.7), handMat); hm.position.set(0, 1.2, .5); hand.add(hm); hand.renderOrder = 7; hm.renderOrder = 7; scene.add(hand);
 
+    /* koi: once under the surface for the water to look through, once above it while one leaps */
+    const koiPos = Array.from({ length: W.fish.n }, () => new T.Vector4()), koiDir = koiPos.map(() => new T.Vector4(1, 0, 0, 1)), koiGeo = koiGeometry(W.fish.n), deepScene = new T.Scene();
+    const koi = [1, 0].map((under) => { const m = new T.Mesh(koiGeo, new T.ShaderMaterial({ side: T.DoubleSide, defines: { KOI: W.fish.n }, uniforms: Object.assign({ uPos: u(koiPos), uDir: u(koiDir), uUnder: u(under) }, shared), vertexShader: FISH_VS, fragmentShader: FISH_FS })); m.frustumCulled = false; (under ? deepScene : scene).add(m); return m; });
+
     /* water */
-    let refl, main, W0 = 0, H0 = 0, scale = 1;
-    const waterMat = new T.ShaderMaterial({ transparent: true, uniforms: Object.assign({ tR: u(null), uRes: u(new T.Vector2()), uOn: u(0), uRip: u(Array.from({ length: 10 }, () => new T.Vector4())) }, shared), vertexShader: 'varying vec3 vP; void main(){ vec4 w=modelMatrix*vec4(position,1.); vP=w.xyz; gl_Position=projectionMatrix*viewMatrix*w; }',
-      fragmentShader: SKY + `uniform sampler2D tR; uniform vec2 uRes; uniform vec4 uRip[10]; uniform float uOn,uTime,uDawn; uniform vec3 uCam,uSunDir,uL,uLCol; varying vec3 vP;
+    let deep, refl, main, W0 = 0, H0 = 0, scale = 1;
+    const waterMat = new T.ShaderMaterial({ transparent: true, uniforms: Object.assign({ tR: u(null), tF: u(null), uRes: u(new T.Vector2()), uOn: u(0), uRip: u(Array.from({ length: 10 }, () => new T.Vector4())) }, shared), vertexShader: 'varying vec3 vP; void main(){ vec4 w=modelMatrix*vec4(position,1.); vP=w.xyz; gl_Position=projectionMatrix*viewMatrix*w; }',
+      fragmentShader: SKY + CAUSTIC + `uniform sampler2D tR,tF; uniform vec2 uRes; uniform vec4 uRip[10]; uniform float uOn,uTime,uDawn; uniform vec3 uCam,uSunDir,uL,uLCol; varying vec3 vP;
       void main(){ vec3 V=uCam-vP; float d=length(V); V/=d; vec2 q=vP.xz; float t=uTime;
         vec2 g=vec2(vn(q*vec2(.9,2.6)+vec2(t*.22,t*.5))-.5, vn(q*vec2(1.1,3.1)+vec2(9.-t*.18,t*.42))-.5)+.5*vec2(vn(q*vec2(3.,8.)-t*.5)-.5, vn(q*vec2(3.4,9.)+t*.6+4.)-.5);
+        g+=.42*exp(-d*.09)*vec2(vn(q*vec2(8.,17.)+t*vec2(.9,-1.1))-.5, vn(q*vec2(9.,19.)+t*vec2(-1.,.8)+7.)-.5); // fine chop close by
         g*=1./(1.+d*.045); float crest=0.;
         for(int i=0;i<10;i++){ vec4 k=uRip[i]; float age=t-k.z; if(k.w<=0.||age>5.) continue; float z=clamp(length(uCam.xz-k.xy)/17.,.22,1.4); vec2 e=(q-k.xy)/z; float D=length(e), x=D-age*1.7; if(D>9.) continue; float a=k.w*exp(-x*x*1.7-age*1.1)*cos(x*7.5)*smoothstep(0.,.3,D); g+=e/(D+.01)*a*1.5; crest+=a; } // rings from a touch
         vec3 n=normalize(vec3(g.x*.16,1.,g.y*.24)), r=reflect(-V,n); r.y=abs(r.y);
-        float F=.06+.94*pow(1.-max(dot(n,V),0.),4.);
+        float F=.02+.98*pow(1.-max(dot(n,V),0.),5.);
         vec3 c=sky(r,uDawn,uSunDir,.5); vec4 m=texture2D(tR, gl_FragCoord.xy/uRes+vec2(g.x*.035,g.y*.05)); c=mix(c,m.rgb,m.a*.92);
-        c=c*F+mix(vec3(.001,.002,.004),vec3(.010,.018,.026),uDawn); 
+        
+        vec2 bed=q-normalize(V.xz)*1.1+g*.55; float near=exp(-d*.085); // looking down through the surface: bent light on the bottom, then the fish
+        vec3 under=mix(vec3(.001,.003,.006),vec3(.012,.052,.076)+vec3(.20,.42,.42)*(caus(bed*1.5,t*.7)*.75+caus(bed*2.3+2.,-t*.5)*.35)*near,uDawn);
+        vec4 fi=texture2D(tF, gl_FragCoord.xy/uRes+clamp(g,-.7,.7)*vec2(.010,.012)); under=mix(under,fi.rgb/max(fi.a,.001),fi.a);
+        F*=1.-.68*near; c=c*F+under*(1.-F);
         vec3 L=uL-vP; c+=uLCol*pow(max(dot(n,normalize(normalize(L)+V)),0.),240.)*.25/(1.+dot(L,L)*.08);
-        c+=max(crest,0.)*mix(vec3(.04,.07,.13),vec3(.20,.115,.06),uDawn);
+        c+=max(crest,0.)*mix(vec3(.04,.07,.13),vec3(.19,.085,.12),uDawn);
         vec3 far=sky(normalize(vec3(-V.x,.004,-V.z)),uDawn,uSunDir,0.); c=mix(c,far,smoothstep(26.,75.,d));
         gl_FragColor=vec4(c,uOn); }` });
     const water = new T.Mesh(new T.PlaneGeometry(260, 160), waterMat); water.rotation.x = -Math.PI / 2; water.position.z = -45; water.renderOrder = -5; scene.add(water);
@@ -267,8 +309,8 @@
     function resize() {
       const w = window.innerWidth, h = window.innerHeight, dpr = Math.min(window.devicePixelRatio || 1, small ? 1.6 : 1.75) * scale;
       W0 = Math.round(w * dpr); H0 = Math.round(h * dpr); R.setSize(W0, H0, false);
-      [main, refl, shaft, shaft2, ...mips].forEach((x) => x && x.dispose());
-      main = hdr(W0, H0, { depthBuffer: true, samples: small ? 2 : 4 }); refl = hdr(W0 / 2, H0 / 2, { depthBuffer: true });
+      [main, refl, deep, shaft, shaft2, ...mips].forEach((x) => x && x.dispose());
+      main = hdr(W0, H0, { depthBuffer: true, samples: small ? 2 : 4 }); refl = hdr(W0 / 2, H0 / 2, { depthBuffer: true }); deep = hdr(W0 * .75, H0 * .75, { depthBuffer: true });
       mips = [1, 2, 3, 4, 5, 6].map((i) => hdr(W0 >> i, H0 >> i)); shaft = hdr(W0 >> 2, H0 >> 2); shaft2 = hdr(W0 >> 2, H0 >> 2);
       cam.aspect = w / h; waterMat.uniforms.uRes.value.set(W0, H0);
       W.layout(w / h);
@@ -284,7 +326,7 @@
       toWorld(x, y, z) { ndc.set(x, y, .5).unproject(cam).sub(cam.position); const k = (z - cam.position.z) / ndc.z; return [cam.position.x + ndc.x * k, cam.position.y + ndc.y * k]; },
       toScreen(x, y, z) { v3.set(x, y, z).project(cam); return [(v3.x + 1) / 2 * window.innerWidth, (1 - v3.y) / 2 * window.innerHeight]; },
       toWater(x, y) { ndc.set(x, y, .5).unproject(cam).sub(cam.position); const k = (S.ground - cam.position.y) / ndc.y, z = cam.position.z + ndc.z * k; return k > 0 && z > -40 ? [cam.position.x + ndc.x * k, z] : null; },
-      under: (x, z) => [x, z],
+      under: (x, z) => [x, z], pond: (x, y) => stage.toWater(x, y), rings: (x, z) => [x, z],
       degrade() { if (scale > .55) { scale -= .15; resize(); } },
       dispose() { try { R.dispose(); } catch (e) { /* already lost */ } },
       render(dt) {
@@ -314,6 +356,8 @@
         skyMat.uniforms.uInv.value.copy(cam.projectionMatrixInverse).premultiply(cam.matrixWorld);
         /* reflection, then the scene */
         water.visible = S.water > .01; waterMat.uniforms.uOn.value = S.water;
+        koi[1].visible = S.water > .5 && W.fish.leaping;
+        if (water.visible) { koiPos.forEach((p, i) => { p.fromArray(W.fish.pos, i * 4); koiDir[i].fromArray(W.fish.dir, i * 4); }); R.setRenderTarget(deep); R.setClearColor(0, 0); R.clear(); if (S.water > .5) R.render(deepScene, cam); waterMat.uniforms.tF.value = deep.texture; }
         if (water.visible) { const vis = [sky.visible, points.visible, glow.visible, clock.mesh.visible]; sky.visible = points.visible = glow.visible = clock.mesh.visible = water.visible = false; shared.uFlip.value = 1; R.setRenderTarget(refl); R.setClearColor(0, 0); R.clear(); R.render(scene, cam); shared.uFlip.value = 0; [sky.visible, points.visible, glow.visible, clock.mesh.visible] = vis; water.visible = true; waterMat.uniforms.tR.value = refl.texture; }
         R.setRenderTarget(main); R.setClearColor(0, 1); R.clear(); R.render(scene, cam);
         /* bloom and shafts */

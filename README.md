@@ -13,7 +13,7 @@ Static HTML, CSS and JavaScript. No build step, no backend, no requests to other
 4. **Move time** itself after midnight breaks: right is forward, left is back.
 5. **Sweep** the days of 2026 free. They become the light behind you.
 6. The sun rises behind **2027**, and the new days wake up: 365 birds in one flock that **follows your hand**, then lands as a name or as 2027.
-7. **Touch** any piece to light a real date. Touch the water and it ripples.
+7. **Touch** any piece to light a real date. Touch the water: it ripples, and the koi come. Touch the sky and a firework goes up; a short show greets the finished year.
 
 ## A wish for one person
 
@@ -60,6 +60,8 @@ assets/css/style.css
 assets/js/story.js       the acts, words, timing and input: start here
 assets/js/names.js       reads the name in the link, spells it, makes new links
 assets/js/flock.js       the 365 birds: how they fly, follow and land
+assets/js/fish.js        the koi: how they swim, come to a touch and leap
+assets/js/fireworks.js   the fireworks over the finished year
 assets/js/state.js       values shared by the story and the stages
 assets/js/stage3d.js     WebGL stage: sky, particles, shards, water, light
 assets/js/stage2d.js     Canvas 2D stage, used without WebGL
@@ -79,7 +81,7 @@ Every line is in `story.js`, in the `say('line', 'hint')` calls. The credit is i
 ## If something is missing
 
 - No WebGL, or the graphics crash midway: the 2D stage takes over with the same interactions. Preview it with `?render=2d`.
-- Reduced motion: no camera sway, shake, flying pieces or birds.
+- Reduced motion: no camera sway, shake, flying pieces, birds or fireworks.
 - No JavaScript, or a script fails: the written wish appears.
 - Slow device: resolution drops to protect the frame rate.
 - Every act has a button that completes it. It appears after a pause, or when reached with Tab. Space and the arrow keys work throughout.
