@@ -45,8 +45,12 @@
   const enter = (name) => { act = name; root.dataset.act = name; idle = 0; };
 
   /* ---------- acts ---------- */
+  function opening() { // a sparkler writes the old year, or the name in the link, and its gold becomes the light
+    if (S.calm || !W.opening.start(W.names.to || '2026', light)) return light();
+    enter('open'); S.pAlpha = 0; if (W.names.to) $('#live').textContent = W.names.to;
+  }
   function light() {
-    enter('light'); Object.assign(S, { pA: 0, pB: 1, pMix: 0, pK: 34, pTurb: 1.6, pDrag: 5, swell: .3, vis: .012 });
+    enter('light'); if (S.pAlpha < 1) to({ pAlpha: 1 }, 1.2); Object.assign(S, { pA: 0, pB: 1, pMix: 0, pK: 34, pTurb: 1.6, pDrag: 5, swell: .3, vis: .012 });
     to({ light: 1 }, 3, 'power2.out', .3);
     after(1.1, () => say(W.names.to ? `${W.names.to}, something is waiting for you.` : 'Something is still awake.', 'Press and hold the light.'));
     button('Wake the light', () => { S.hold = 1; awaken(); });
@@ -151,7 +155,7 @@
   function pick() { const p = stage.toWorld(S.tx, S.ty, .4), x = p[0] - S.at[3][0], y = p[1] - S.at[3][1]; let b = -1, d = touch ? .09 : .045; mid.forEach((c, i) => { const e = (c[0] - x) ** 2 + (c[1] - y) ** 2; if (e < d) { d = e; b = i; } }); return b; }
 
   function skip() {
-    if (act === 'days') return;
+    if (act === 'days') return; W.opening.stop();
     if (act === 'dawn' && S.flock && forName && !W.flock.landing) { later.forEach((c) => c.kill()); later = []; comeDown(); return; }
     if (act === 'dawn' && S.flock) { days(); return; }
     if (act === 'dawn' && S.dawn > .98) { later.forEach((c) => c.kill()); later = []; finish(); return; } // the sun is up: go straight on
@@ -252,7 +256,7 @@
     if (S.water > .6 && has) { // the water answers a touch
       const q = stage.toWater(S.px, S.py), v = Math.hypot(dxs, dys) / Math.max(dt, .004); if (q && lastRip && v > .12 && (!touch || down) && Math.hypot(q[0] - lastRip[0], q[1] - lastRip[1]) > .55) { ripple(q[0], q[1], clamp(v * .5, .2, .8)); lastRip = q; } if (!q || !lastRip) lastRip = q;
     }
-    W.fire.step(dt);
+    W.fire.step(dt); if (W.opening.on) W.opening.step(dt, stage.toScreen(S.lx, S.ly, S.lz), has ? [(S.px + 1) / 2 * window.innerWidth, (1 - S.py) / 2 * window.innerHeight] : null);
     if (idle > 9 && !go.hidden && (seen || act === 'light' || act === 'universe')) go.classList.add('show');
   }
   const clockY = () => 1 - stage.toScreen(0, 0, .3)[1] / window.innerHeight * 2;
@@ -294,7 +298,7 @@
     document.addEventListener('visibilitychange', () => { W.sound.pause(document.hidden); });
     $('#skip').onclick = skip; $('#all').onclick = wholeYear; $('#again').onclick = again; setupAsk();
     W.debug = { get act() { return act; }, get left() { return left; }, get lit() { return litCount; }, get tau() { return tauTo; }, get seen() { return seen; }, acts: { awaken, clock, midnight, form, release, dawn, days, skip, finish } };
-    light();
+    opening();
   }
   try { boot(); } catch (e) { console.error('[last second]', e); plain(); }
 })(window.WISH);

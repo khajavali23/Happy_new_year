@@ -7,6 +7,8 @@ Static HTML, CSS and JavaScript. No build step, no backend, no requests to other
 
 2026 had 365 days. So does 2027. Only one number changes. The 6 and the 7 are each cut into exactly 365 pieces, one per day, and the visitor makes the change happen:
 
+Before the first act, a sparkler writes 2026 (or the name in the link) in the night, and its gold drifts together into one light.
+
 1. **Hold** the last living light until it becomes a universe.
 2. **Move** through it.
 3. **Turn** the clock's stuck hand through the last 15 seconds.
@@ -60,6 +62,7 @@ assets/css/style.css
 assets/js/story.js       the acts, words, timing and input: start here
 assets/js/names.js       reads the name in the link, spells it, makes new links
 assets/js/flock.js       the 365 birds: how they fly, follow and land
+assets/js/opening.js     the sparkler that writes 2026 or a name when the page opens
 assets/js/fish.js        the koi: how they swim, come to a touch and leap
 assets/js/fireworks.js   the fireworks over the finished year
 assets/js/state.js       values shared by the story and the stages
@@ -81,7 +84,7 @@ Every line is in `story.js`, in the `say('line', 'hint')` calls. The credit is i
 ## If something is missing
 
 - No WebGL, or the graphics crash midway: the 2D stage takes over with the same interactions. Preview it with `?render=2d`.
-- Reduced motion: no camera sway, shake, flying pieces, birds or fireworks.
+- Reduced motion: no camera sway, shake, flying pieces, birds, fireworks or sparkler opening.
 - No JavaScript, or a script fails: the written wish appears.
 - Slow device: resolution drops to protect the frame rate.
 - Every act has a button that completes it. It appears after a pause, or when reached with Tab. Space and the arrow keys work throughout.
